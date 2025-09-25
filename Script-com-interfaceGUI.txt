@@ -1,0 +1,59 @@
+#!/bin/bash
+zenity –info \
+–window-icon=logo-LD.png \
+–text=”Este programa exibe os 10 maiores arquivos presentes na pasta pessoal do usuário, listado por tamanho e caminho do arquivo.”\
+” \n\n Para mais informações: “\
+” \n https://github.com/AnalistJeFF/ScriptsGerais.git”
+
+if [ “$?” = 1 ] ; then
+zenity –error \
+–timeout=”1″ \
+–text=”Pesquisa cancelada.”
+fi
+
+if [ “$?” = 5 ];
+then
+exit;
+fi
+
+cd $HOME
+touch temp
+
+#find . -xdev -printf ‘%s %p\n’ |sort -nsr|head -20 | awk ‘{print $2}’
+
+find $HOME -type f -size +5M -exec ls ‘-1Ssh’ ‘{}’ ‘+’ | head -n 10 > temp
+
+(
+echo “10” ; sleep 1
+echo “# Acessando diretório $HOME” ; sleep 1
+echo “20” ; sleep 1
+echo “# Pesquisando por arquivos” ; sleep 1
+echo “50” ; sleep 1
+echo “# Ordenando arquivos” ; sleep 1
+echo “75” ; sleep 1
+echo “# PRONTO! Mostrando…” ; sleep 1
+echo “100” ; sleep 1
+) |
+zenity –progress \
+–title=”Pesquisando arquivos” \
+–text=”Procurando diretório pessoal…” \
+–auto-close \
+–no-cancel \
+–auto-kill \
+–percentage=0
+
+if [ “$?” = 1 ] ; then
+zenity –error \
+–timeout=”1″ \
+–text=”Pesquisa cancelada.”
+else
+zenity –text-info \
+–width=”1024″ \
+–height=”350″ \
+–title=”Resultado da Pesquisa – Os 10 maiores arquivos” \
+–filename=temp
+fi
+
+rm -f temp
+
+Este script, carrega um tela inicial de aviso (zenity –info) e posteriormente invoca um processo de carregamento (zenity –progress), onde simultaneamente roda o comando find para buscar os 10 maiores arquivos da pasta /home do usuário! Por fim, exibe numa janela de texto (zenity –text-info) o resultado encontrado

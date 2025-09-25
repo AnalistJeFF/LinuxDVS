@@ -1,0 +1,90 @@
+#!/bin/bash
+# https://github.com/AnalistJeFF/ScriptsGerais.git
+clear;
+echo "------------------------------------------------"
+echo "------- Rodar com VPN CONECTADA! -------";
+echo "------------------------------------------------"
+echo ;
+echo ;
+#pergunta se VPN está ligada.
+echo "A VPN está conectada?";
+echo "Digiite 1 para SIM";
+echo "Ou qualquer tecla para NÃO";
+read -r VPNOPEN;
+
+if [[ "${VPNOPEN}" -eq "1" ]]
+    then
+
+    resultado()
+    {
+        df_ph='date; echo; df -Ph | head -n2';
+    }
+    resultado;
+    clear;
+
+    echo "###################################################"
+    echo "### SCRIPT DE ESPAÇOS PRINCIPAIS NOS SERVIDORES ###"
+    echo "###################################################"
+    date ;
+    echo ;
+    echo ;
+
+    rodar_script()
+    {
+        nuvem()
+        {
+        
+            server1()
+            {	
+                echo "------------------------------------------------";
+                echo ;
+                primeiro_server="192.168.0.100 -p 22100";
+                echo "Acessando Primeiro SERVER";
+                echo "Endereço: ${primeiro_server}";
+                echo ;
+                ssh robson@${primeiro_server} "${df_ph}";
+                echo ;
+                echo ;
+                echo ;
+            }
+            server1;
+
+            server2()
+            {
+                echo "------------------------------------------------";
+                echo ;
+                segundo_server1="192.168.0.101 -p 22101";
+                segundo_server2="192.168.0.102 -p 22101";
+                echo "Acessando Segundo SERVER";
+                echo "Acesso 1:"
+                echo "Endereço: ${segundo_server1}";
+                echo ;
+                ssh robson@${segundo_server1} "${df_ph}";
+                echo ;
+                echo ;
+                echo "Acesso 2:"
+                echo "Endereço: ${segundo_server2}";
+                echo ;
+                ssh robson@${segundo_server2} "${df_ph}";
+                echo ;
+                echo ;
+                echo ;
+            }
+            server2;
+        }
+        nuvem;
+    }
+    rodar_script;
+
+    else
+
+    echo "!!! ALERTA !!!";
+    echo "Volte apenas quando a VPN estiver conectada";
+    echo "!!! ALERTA !!!";
+
+    exit;
+
+
+fi
+
+exit;

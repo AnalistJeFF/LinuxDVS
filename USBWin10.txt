@@ -1,0 +1,119 @@
+#!/bin/bash
+# Cria usb bootável Windows 10
+## By: JeFF
+## versão 0.1
+## https://github.com/AnalistJeFF/ScriptsGerais.git
+
+# Se teclar CTRL+C sair
+  trap "exit" INT
+
+# Função para pegar o tamanho do disco removível
+pegartamanho(){
+TAMANHO=`lsblk -n -r -o FSSIZE $DEVUSB`
+}  
+# Usar sudo com tempo infinito enquanto roda o script
+  while :; do sudo -v; sleep 259; done &
+  infiloop=$!
+  
+# Se não for root use o sudo
+[ "$UID" != 0 ] && SU=sudo
+
+# Texto de exibição antes de pedir senha sudo
+  echo "O script precisa de permissão root para executar algumas tarefas na pastas /mnt e também na formatação do disco removível que será usado."
+
+# Cria a pasta de ISO na /mnt
+  $SU mkdir -p /mnt/ISO
+  
+# Monta uma imagem tipo CD/DVD na /mnt/ISO
+echo "Montando imagem do Windows 10"
+  $SU mount -o loop "$1" /mnt/ISO &> /dev/null
+
+# Detecta o usb
+# Conta as o número de montagens em /run/ de discos
+CONTAGEM=`awk -e '$1 ~ /^\/dev/ && $2 ~ /^\/run/' /proc/mounts | wc -l `
+# Se não existir montagem em /run
+  if [[ "$CONTAGEM" == 0 ]]; then  
+# DISCOUSADO (sem partição) e PARTICAO (com partição) 
+     DISCOUSADO=`awk -F "/" '$2=="dev" && $1=="" {print $3}' /proc/mounts | cut -c-3 | sort | uniq`
+     DISCONAOUSADO=`lsblk | awk -e '$1 ~ /^sd/ {print $1}' | grep -v "$DISCOUSADO"`
+       if [[ -z "$DISCONAOUSADO" ]]; then 
+          echo "Desmontando imagem do Windows 10 no /mnt"
+          $SU umount /mnt/ISO 
+          $SU rm -r /mnt/ISO
+	  echo "Pronto."
+          echo -e "[\e[1m Atenção: Nenhum disco removível inserido \e[0m]"
+          exit 0
+       else  
+          PARTICAO=`lsblk -n -r -o NAME "/dev/$DISCONAOUSADO" | awk '$1~/s.*[[:digit:]]/'`
+       fi
+# Se tiver partição ou não
+        if [[ -z "$PARTICAO" ]]; then                       
+           NAOMONTADO="$DISCONAOUSADO"
+        else
+# Caso exista partição
+           NAOMONTADO="$PARTICAO"
+        fi
+# Montar partição
+     udisksctl mount -b "/dev/$NAOMONTADO" &> /dev/null
+     DEVUSB="/dev/$NAOMONTADO" 
+     pegartamanho
+     echo "USB não montada. A montagem será em /dev/$NAOMONTADO com $TAMANHO"
+# Se existir 1 partição montada     
+  elif [[ "$CONTAGEM" == 1 ]] ; then
+     DEVUSB=`awk -e '$1 ~ /^\/dev/ && $2 ~ /^\/run/ {print $1}' /proc/mounts`
+     pegartamanho
+     echo "A partição que será usada é $DEVUSB  com $TAMANHO"
+  else
+# Detecta mais de uma montagem para usar
+     echo "Informação extra"
+     awk -e '$1 ~ /^\/dev/ && $2 ~ /^\/run/ {print $1 " -----> " $2 }' /proc/mounts  
+     echo -e Informe o número do usb para ser usado:
+     OPCOES=($(awk -e '$1 ~ /^\/dev/ && $2 ~ /^\/run/ {print $1}' /proc/mounts))
+        select USBSELEC in "${OPCOES[@]}"
+        do
+          DEVUSB="$USBSELEC"
+          pegartamanho
+          echo "A partição que será usada é $DEVUSB  com $TAMANHO"
+          break;
+       done
+  fi
+  
+# Pergunta se quer continuar na montagem seleciona
+	while read -p "O disco ou partição está correto? [S/n]" RESP ; do
+  	  if [[ $RESP = "" ]]; then
+   	     RESP="S"; break
+  	  elif [[ $RESP = [SsNn] ]]; then
+   	     break
+ 	  fi
+	done
+
+# Se a reposta for sim, então continuar   
+   if [[ $RESP = [Ss] ]]; then
+# Desmonta e formata para FAT32
+    echo "Desmontando para formatar"
+udisksctl unmount -b "$DEVUSB" &> /dev/null
+    echo "Formatando USB para FAT32"
+    $SU mkfs.vfat -n WINDOWS10 "$DEVUSB" &> /dev/null
+# Copia arquivos para o pen drive
+# Montando unidade
+    echo "Montando para copiar para a unidade"
+    udisksctl mount -b "$DEVUSB" &> /dev/null
+    MEDIA=`df | grep "$DEVUSB"| awk '{print $6}'`
+# Copiando arquivos para o USB
+    echo "Copiando para $MEDIA"
+rsync -rtpl --info=progress2 /mnt/ISO/. "$MEDIA"
+# Desmontar imagem iso
+    echo "Desmontando imagem do Windows 10"
+    $SU umount /mnt/ISO
+    $SU rm -r /mnt/ISO
+echo "Pronto."
+# Se a reposta for não, desmontar e finalizar
+  elif [[ $RESP = [Nn] ]]; then
+    echo "Desmontando imagem do Windows 10 no /mnt"
+    $SU umount /mnt/ISO
+    $SU rm -r /mnt/ISO
+    echo "Pronto."
+  fi
+# Finalizar tempo infinito do sudo
+  kill "$infiloop"
+exit 0
